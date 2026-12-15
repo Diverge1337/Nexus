@@ -33,16 +33,8 @@ static FeatureToggle g_featShowPings = { {
     { 0x43EEAC, "\x85", 1, "Pings:4" },
 }, 4 };
 
-static FeatureToggle g_featShowMissiles = { {
-    { 0x38E9F1, "\xFF", 1, "ShowMissiles" },
-}, 1 };
-
 static FeatureToggle g_featShowRallyPoints = { {
     { 0x04B7D3, "\x90\x90", 2, "ShowRallyPoints" },
-}, 1 };
-
-static FeatureToggle g_featShowRunes = { {
-    { 0x3A14DB, "\xEB", 1, "ShowRunes" },
 }, 1 };
 
 static FeatureToggle g_featBypassAH = { {
@@ -96,17 +88,16 @@ inline void CycleFogMode()
 struct NamedToggle {
     const char*    name;
     FeatureToggle* toggle;
+    int configSlot;
 };
 
 static NamedToggle g_allFeatures[] = {
-    { "Maphack",               &g_featMaphack          },
-    { "Reveal Invisibles",     &g_featRevealInvisibles },
-    { "Reveal Illusions",      &g_featRevealIllusions  },
-    { "Clickable Units",       &g_featClickableUnits   },
-    { "Show Enemy Pings",      &g_featShowPings        },
-    { "Show Missiles",         &g_featShowMissiles     },
-    { "Show Rally Points",     &g_featShowRallyPoints  },
-    { "Show Runes",            &g_featShowRunes        },
+    { "Maphack",               &g_featMaphack, 0 },
+    { "Reveal Invisibles",     &g_featRevealInvisibles, 1 },
+    { "Reveal Illusions",      &g_featRevealIllusions, 2 },
+    { "Clickable Units",       &g_featClickableUnits, 3 },
+    { "Show Enemy Pings",      &g_featShowPings, 4 },
+    { "Show Rally Points",     &g_featShowRallyPoints, 6 },
 };
 static const int g_allFeaturesCount =
     static_cast<int>(sizeof(g_allFeatures) / sizeof(g_allFeatures[0]));

@@ -332,9 +332,9 @@ static void DisplayPanel()
     BeginPanel("Display");
     Heading(Icon::Display, "Display");
     Check("Boxes", g_espBoxes);
-    Check("Box units in view", g_espBoxInView);
-    if (g_espBoxInView) {
-        Note("Also box units you can already see.");
+    Check("ESP for units in view", g_espInView);
+    if (g_espInView) {
+        Note("Show boxes, names and HP bars on visible units.");
         Gap(5);
     }
     Check("Unit names", g_espNames);

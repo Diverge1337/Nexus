@@ -143,7 +143,7 @@ static bool  g_manaBars = false;
 static int   g_hpBarOrient   = HPBAR_HORIZONTAL;
 static int   g_hpBarSide     = 0;
 static const int MAX_PLAYERS = 12;
-static bool  g_espBoxInView   = false;
+static bool  g_espInView   = false;
 struct EspBoxTuning { float x, y, height; };
 enum { BOX_GROUND, BOX_CREEP_GROUND, BOX_CREEP_AIR, BOX_HERO, BOX_BUILDING, BOX_AIR, BOX_TUNE_COUNT };
 static const EspBoxTuning ESP_BOX_PRESETS[BOX_TUNE_COUNT] = {
@@ -1278,10 +1278,13 @@ static void DrawEnemyEsp()
         bot -= projectedH * g_espGlobalY;
         const ImVec2 b0(cx - halfW, top), b1(cx + halfW, bot);
 
-        const bool drawBox = g_espBoxes && !u.insideMine && (!u.visible || g_espBoxInView);
+        const bool inView = u.visible || g_fogMode == FOG_NONE ||
+                            (g_fogMode == FOG_SHARED && u.owner >= 0 && u.owner < MAX_PLAYERS);
+        const bool showDetails = g_espInView || !inView;
+        const bool drawBox = showDetails && g_espBoxes && !u.insideMine;
         const uint32_t construction = u.construction;
         const int buildPct = u.buildPct;
-        const bool hpBar      = g_hpBarsOn && u.maxHp > 0.0f && !construction;
+        const bool hpBar = showDetails && g_hpBarsOn && u.maxHp > 0.0f && !construction;
         const bool manaBar = g_manaBars && u.maxMana > 0.0f && !construction;
 
         const float pct   = hpBar ? std::min(std::max(u.hp / u.maxHp, 0.0f), 1.0f) : 0.0f;
@@ -1321,7 +1324,7 @@ static void DrawEnemyEsp()
                     x1 = mid + minLen * 0.5f;
                 }
                 const float y0 = (g_hpBarSide == 0)
-                    ? top - gap - thick - (manaBar ? thick + 5.0f : 0.0f) : bot + gap;
+                    ? top - gap - thick - (hpBar && manaBar ? thick + 5.0f : 0.0f) : bot + gap;
                 barA  = ImVec2(x0, y0);
                 barB  = ImVec2(x1, y0 + thick);
                 fillA = barA;
@@ -1330,14 +1333,14 @@ static void DrawEnemyEsp()
         }
 
         const float manaPct = manaBar ? std::clamp(u.mana / u.maxMana, 0.0f, 1.0f) : 0.0f;
-        const float manaOffset = barB.y - barA.y + 5.0f;
+        const float manaOffset = hpBar ? barB.y - barA.y + 5.0f : 0.0f;
         const ImVec2 manaA(barA.x, barA.y + manaOffset), manaB(barB.x, barB.y + manaOffset);
 
         ImVec2 textAt(0.0f, 0.0f), textSize(0.0f, 0.0f);
         char label[140];
         if (g_espNames && g_playerColors && u.playerName[0]) std::snprintf(label, sizeof(label), "%s - %s", u.name, u.playerName);
         else std::snprintf(label, sizeof(label), "%s", g_espNames ? u.name : u.playerName);
-        const bool showLabel = g_espNames || (g_playerColors && u.playerName[0]);
+        const bool showLabel = showDetails && (g_espNames || (g_playerColors && u.playerName[0]));
         if (showLabel) {
             textSize = font->CalcTextSizeA(g_espTextSize, 10000.0f, 0.0f, label);
             const bool barAbove = hpBar && g_hpBarOrient == HPBAR_HORIZONTAL && g_hpBarSide == 0;
@@ -1615,7 +1618,7 @@ static void SaveConfig(const char* name)
     CfgWriteInt(p, "esp_hero_arrows", g_heroArrows);
     CfgWriteInt(p, "esp_player_colors", g_playerColors);
     CfgWriteFloat(p, "esp_text", g_espTextSize);
-    CfgWriteInt(p, "esp_box_in_view", g_espBoxInView);
+    CfgWriteInt(p, "esp_box_in_view", g_espInView);
     for (int c = 0; c < ESP_CAT_COUNT; ++c) {
         char k[24];
         std::snprintf(k, sizeof(k), "esp_cat%d", c);
@@ -1641,7 +1644,7 @@ static void SaveConfig(const char* name)
     CfgWriteInt(p, "feat_maphack", g_featMaphack.enabled);
     for (int i = 1; i < g_allFeaturesCount; ++i) {
         char k[24];
-        std::snprintf(k, sizeof(k), "feat%d", i);
+        std::snprintf(k, sizeof(k), "feat%d", g_allFeatures[i].configSlot);
         CfgWriteInt(p, k, g_allFeatures[i].toggle->enabled);
     }
     for (int i = 0; i < HK_COUNT; ++i) {
@@ -1673,7 +1676,7 @@ static void LoadConfig(const char* name)
     g_heroArrows   = CfgReadInt(p, "esp_hero_arrows", 0) != 0;
     g_playerColors = CfgReadInt(p, "esp_player_colors", 0) != 0;
     g_espTextSize  = CfgReadFloat(p, "esp_text", 20.0f);
-    g_espBoxInView = CfgReadInt(p, "esp_box_in_view", 0) != 0;
+    g_espInView = CfgReadInt(p, "esp_box_in_view", 0) != 0;
     for (int c = 0; c < ESP_CAT_COUNT; ++c) {
         char k[24];
         std::snprintf(k, sizeof(k), "esp_cat%d", c);
@@ -1706,7 +1709,7 @@ static void LoadConfig(const char* name)
     }
     for (int i = 1; i < g_allFeaturesCount; ++i) {
         char k[24];
-        std::snprintf(k, sizeof(k), "feat%d", savedMaphack >= 0 ? i : i + 1);
+        std::snprintf(k, sizeof(k), "feat%d", g_allFeatures[i].configSlot + (savedMaphack < 0 ? 1 : 0));
         if (CfgReadInt(p, k, 0)) EnableFeature(*g_allFeatures[i].toggle);
         else                     DisableFeature(*g_allFeatures[i].toggle);
     }
@@ -1736,7 +1739,7 @@ static void LoadConfig(const char* name)
 
 static void UnloadConfig()
 {
-    g_espOn = g_espBoxes = g_espNames = g_espBoxInView = false;
+    g_espOn = g_espBoxes = g_espNames = g_espInView = false;
     g_espMineWorkers = false;
     g_heroArrows = g_playerColors = false;
     g_hpBarsUserWant = g_hpBarsOn = g_manaBars = false;
@@ -2222,7 +2225,7 @@ static void LogBoolChange(const char* name, bool now, bool& prev)
 static void LogStateChanges()
 {
     static bool seeded = false;
-    static bool esp, boxes, mineWorkers, names, hp, boxInView, water, dark, zoom;
+    static bool esp, boxes, mineWorkers, names, hp, espInView, water, dark, zoom;
     static bool cat[ESP_CAT_COUNT];
     static bool feat[32];
     static int  orient, side, fog, page;
@@ -2233,7 +2236,7 @@ static void LogStateChanges()
     if (!seeded) {
         seeded = true;
         esp = g_espOn; boxes = g_espBoxes; names = g_espNames; hp = g_hpBarsUserWant;
-        boxInView = g_espBoxInView;
+        espInView = g_espInView;
         mineWorkers = g_espMineWorkers;
         water = g_showWatermark; dark = g_darkMode; zoom = g_camZoomOn;
         for (int i = 0; i < ESP_CAT_COUNT; ++i) cat[i] = g_espShow[i];
@@ -2250,7 +2253,7 @@ static void LogStateChanges()
     LogBoolChange("Gold mine workers", g_espMineWorkers, mineWorkers);
     LogBoolChange("Unit names", g_espNames, names);
     LogBoolChange("HP bars", g_hpBarsUserWant, hp);
-    LogBoolChange("Box units in view", g_espBoxInView, boxInView);
+    LogBoolChange("ESP for units in view", g_espInView, espInView);
     LogBoolChange("Watermark", g_showWatermark, water);
     LogBoolChange("Dark mode", g_darkMode, dark);
     LogBoolChange("Camera zoom override", g_camZoomOn, zoom);
