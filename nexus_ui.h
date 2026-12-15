@@ -273,14 +273,12 @@ static void ViewPanel(bool compact)
             g_camZoomOn = false;
         } else {
             SetCameraDistance(dist);
-            NudgeCameraDistance(dist);
             g_camZoomOn = true;
         }
     }
     ImGui::EndDisabled();
     Gap(6);
-    if (g_camZoomOn) Note("Zoom out in-game with the mouse wheel to reach it.");
-    else if (!g_matchId) Note("Available during a match.");
+    if (!g_matchId) Note("Available during a match.");
     else Note("Ctrl-click the slider to enter a distance.");
     ImGui::EndChild();
 
@@ -341,7 +339,6 @@ static void DisplayPanel()
     Check("Gold mine workers", g_espMineWorkers);
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("Counts workers from all players, including those returning gold.\nWorks even when Allies is off.");
-    if (g_espNames || g_espMineWorkers) Slider("Text size", g_espTextSize, 15, 40);
     Check("HP bars", g_hpBarsUserWant);
     if (g_hpBarsUserWant) {
         Note("Recommended: Turn off \"Always show health bars\" in the game settings.");
@@ -360,6 +357,8 @@ static void CategoryPanel()
 {
     BeginPanel("Categories");
     Heading(Icon::Categories, "Customization");
+    Slider("Text size", g_espTextSize, 15, 40);
+    Slider("Arrow distance (%)", g_arrowDistance, 15, 100);
     Check("Player colors and names", g_playerColors);
     ImGui::BeginDisabled(g_playerColors);
     for (int c = 0; c < ESP_CAT_COUNT; ++c) {
@@ -402,7 +401,7 @@ static void ExtraPage()
     ImGui::PopFont();
     ImGui::SetCursorScreenPos(ImVec2(p.x + w - 116, p.y));
     Hotkey(HK_ESP);
-    if (g_espOn) {
+    if (g_espOn && g_matchId) {
         char status[128];
         if (g_espNote) std::snprintf(status, sizeof(status), "%s", g_espNote);
         else if (g_espMineWorkers && !g_goldMines.empty())

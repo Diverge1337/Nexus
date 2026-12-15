@@ -299,7 +299,7 @@ bool ReadVision(int slot, Vision& v)
     return v.fogOk;
 }
 
-// Fog state at a point for v.slot: 4 visible, 2 fogged, 1 masked.
+// Fog state at a point for v.slot: 4 visible, 2 fogged, 1 masked
 static int FogState(const Vision& v, float x, float y)
 {
     static const int STATES[4][3] = { {4, 4, 4}, {4, 4, 1}, {4, 2, 2}, {4, 2, 1} };
@@ -322,7 +322,7 @@ static int FogState(const Vision& v, float x, float y)
     return tri[2];
 }
 
-// Slots that detect this (invisible) unit: resolve(+130, +134) -> +54 -> D, D+24.
+// Slots that detect this (invisible) unit: resolve(+130, +134) -> +54 -> D, D+24
 static uint32_t DetectMask(uint32_t unit)
 {
     uint32_t a = 0, b = 0;

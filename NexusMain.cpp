@@ -135,6 +135,7 @@ static bool  g_espShow[ESP_CAT_COUNT] = { true, true, true, false, false };
 static bool  g_espNames       = false;
 static bool  g_heroArrows     = false;
 static bool  g_playerColors   = false;
+static float g_arrowDistance = 100.0f;
 static float g_espTextSize    = 20.0f;
 enum HpBarOrient { HPBAR_VERTICAL = 0, HPBAR_HORIZONTAL };
 static bool  g_hpBarsOn      = false;
@@ -973,22 +974,6 @@ static void CaptureCamera()
     }
 }
 
-static void NudgeCameraDistance(float dist)
-{
-    if (!g_matchId) return;
-    w3mem::CameraState cs{};
-    if (!w3mem::ReadCamera(cs) || !cs.structAddr || cs.distance <= 10.0f) return;
-    int written = 0;
-    for (uint32_t off = 0x20; off <= 0x200; off += 4) {
-        float val = 0.0f;
-        if (ReadMem(cs.structAddr + off, &val, sizeof(val))
-            && std::fabs(val - cs.distance) < 0.5f) {
-            if (WriteGameFloat(cs.structAddr + off, dist)) ++written;
-        }
-    }
-    if (written) Log("camera: pushed %.0f into %d distance field(s)", dist, written);
-}
-
 static bool WorldToScreen(float wx, float wy, float wz, float& sx, float& sy, bool allowOffscreen = false)
 {
     if (!g_cam.ok) return false;
@@ -1228,7 +1213,7 @@ static void DrawEnemyEsp()
                         const float nx = dx / length, ny = dy / length;
                         const float rx = std::fabs(nx) > 0.0001f ? (right - mx) / std::fabs(nx) : 1e30f;
                         const float ry = std::fabs(ny) > 0.0001f ? (lower - my) / std::fabs(ny) : 1e30f;
-                        const float t = std::min(rx, ry) - 10.0f;
+                        const float t = (std::min(rx, ry) - 10.0f) * (g_arrowDistance / 100.0f);
                         const ImVec2 tip(mx + nx * t, my + ny * t);
                         const ImVec2 a(tip.x - nx * 21.6f - ny * 9.6f, tip.y - ny * 21.6f + nx * 9.6f);
                         const ImVec2 b(tip.x - nx * 21.6f + ny * 9.6f, tip.y - ny * 21.6f - nx * 9.6f);
@@ -1278,7 +1263,7 @@ static void DrawEnemyEsp()
         bot -= projectedH * g_espGlobalY;
         const ImVec2 b0(cx - halfW, top), b1(cx + halfW, bot);
 
-        const bool inView = u.visible || g_fogMode == FOG_NONE ||
+        const bool inView = g_featMaphack.enabled || u.visible || g_fogMode == FOG_NONE ||
                             (g_fogMode == FOG_SHARED && u.owner >= 0 && u.owner < MAX_PLAYERS);
         const bool showDetails = g_espInView || !inView;
         const bool drawBox = showDetails && g_espBoxes && !u.insideMine;
@@ -1617,6 +1602,7 @@ static void SaveConfig(const char* name)
     CfgWriteInt(p, "esp_names", g_espNames);
     CfgWriteInt(p, "esp_hero_arrows", g_heroArrows);
     CfgWriteInt(p, "esp_player_colors", g_playerColors);
+    CfgWriteFloat(p, "esp_arrow_distance", g_arrowDistance);
     CfgWriteFloat(p, "esp_text", g_espTextSize);
     CfgWriteInt(p, "esp_box_in_view", g_espInView);
     for (int c = 0; c < ESP_CAT_COUNT; ++c) {
@@ -1675,7 +1661,8 @@ static void LoadConfig(const char* name)
     g_espNames     = CfgReadInt(p, "esp_names", 0) != 0;
     g_heroArrows   = CfgReadInt(p, "esp_hero_arrows", 0) != 0;
     g_playerColors = CfgReadInt(p, "esp_player_colors", 0) != 0;
-    g_espTextSize  = CfgReadFloat(p, "esp_text", 20.0f);
+    g_arrowDistance = std::clamp(CfgReadFloat(p, "esp_arrow_distance", 100.0f), 15.0f, 100.0f);
+    g_espTextSize = std::clamp(CfgReadFloat(p, "esp_text", 20.0f), 15.0f, 40.0f);
     g_espInView = CfgReadInt(p, "esp_box_in_view", 0) != 0;
     for (int c = 0; c < ESP_CAT_COUNT; ++c) {
         char k[24];
@@ -2299,7 +2286,7 @@ static void OnFrame(HDC hdc, const char* via)
     CommitProjectionFrame();
     PollKeys();
     UpdateMatchState();
-    TickCameraDistance();
+    TickCameraDistance(MatchReady());
     TickHpBarGating();
     LogStateChanges();
     const bool gameMenuVisible = g_matchId && GameMenuVisible();
